@@ -261,19 +261,20 @@ async def get_prediction_history():
 @api_router.get("/mnist-samples", response_model=List[MNISTSample])
 async def get_mnist_samples(count: int = 20, start: int = 0):
     """Get MNIST sample images"""
-    global mnist_data
-    
-    if mnist_data is None:
-        raise HTTPException(status_code=503, detail="MNIST data not loaded")
     
     try:
-        end_idx = min(start + count, len(mnist_data['sample_images']))
+        # Load samples on-demand
+        sample_images, sample_labels = load_mnist_samples()
+        
+        if sample_images is None:
+            raise HTTPException(status_code=503, detail="MNIST samples not available")
+        
+        end_idx = min(start + count, len(sample_images))
         samples = []
         
         for i in range(start, end_idx):
             # Convert image to base64
-            img_array = mnist_data['sample_images'][i]
-            img_array = (img_array * 255).astype(np.uint8).squeeze()
+            img_array = (sample_images[i] * 255).astype(np.uint8)
             img = Image.fromarray(img_array, mode='L')
             
             buffer = io.BytesIO()
@@ -282,7 +283,7 @@ async def get_mnist_samples(count: int = 20, start: int = 0):
             
             samples.append(MNISTSample(
                 image_data=f"data:image/png;base64,{img_base64}",
-                label=int(mnist_data['sample_labels'][i]),
+                label=int(sample_labels[i]),
                 index=i
             ))
         
