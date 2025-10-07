@@ -171,19 +171,11 @@ class MNISTSample(BaseModel):
     label: int
     index: int
 
-# Initialize ML components on startup
+# Initialize minimal components on startup (load model on-demand)
 @app.on_event("startup")
 async def startup_event():
-    """Initialize ML components"""
-    logging.info("Starting ML initialization...")
-    
-    if load_mnist_data():
-        if load_pretrained_model():
-            logging.info("ML components initialized successfully")
-        else:
-            logging.error("Failed to initialize model")
-    else:
-        logging.error("Failed to initialize MNIST data")
+    """Initialize minimal ML components"""
+    logging.info("Server startup - ML components will be loaded on-demand to save memory")
 
 # Routes
 @api_router.get("/")
