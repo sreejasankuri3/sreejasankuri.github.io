@@ -91,66 +91,25 @@ def load_mnist_samples():
         return None, None
 
 def create_cnn_model():
-    """Create and compile CNN model"""
+    """Create and compile CNN model with reduced parameters"""
     model = keras.Sequential([
-        layers.Conv2D(32, (3, 3), activation='relu', input_shape=(28, 28, 1)),
+        layers.Conv2D(16, (3, 3), activation='relu', input_shape=(28, 28, 1)),
         layers.MaxPooling2D((2, 2)),
-        layers.Conv2D(64, (3, 3), activation='relu'),
+        layers.Conv2D(32, (3, 3), activation='relu'),
         layers.MaxPooling2D((2, 2)),
-        layers.Conv2D(64, (3, 3), activation='relu'),
-        layers.Dropout(0.25),
         layers.Flatten(),
-        layers.Dense(64, activation='relu'),
-        layers.Dropout(0.5),
+        layers.Dense(32, activation='relu'),
+        layers.Dropout(0.3),
         layers.Dense(10, activation='softmax')
     ])
     
     model.compile(
         optimizer='adam',
-        loss='categorical_crossentropy',
+        loss='sparse_categorical_crossentropy',
         metrics=['accuracy']
     )
     
     return model
-
-def load_pretrained_model():
-    """Load or create pre-trained model"""
-    global model
-    model_path = ROOT_DIR / 'pretrained_model.h5'
-    
-    try:
-        if model_path.exists():
-            model = keras.models.load_model(model_path)
-            logging.info("Pre-trained model loaded successfully")
-        else:
-            # Create and train a quick model
-            logging.info("Training new model...")
-            model = create_cnn_model()
-            
-            if mnist_data is not None:
-                # Quick training with subset of data for speed
-                subset_size = 10000
-                history = model.fit(
-                    mnist_data['x_train'][:subset_size],
-                    mnist_data['y_train'][:subset_size],
-                    epochs=3,
-                    batch_size=128,
-                    validation_split=0.1,
-                    verbose=1
-                )
-                
-                # Save the model
-                model.save(model_path)
-                logging.info("Model trained and saved successfully")
-            else:
-                logging.error("MNIST data not available for training")
-                return False
-                
-    except Exception as e:
-        logging.error(f"Failed to load/train model: {e}")
-        return False
-    
-    return True
 
 def preprocess_image(image_data):
     """Preprocess image for prediction"""
