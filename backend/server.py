@@ -294,32 +294,47 @@ async def get_mnist_samples(count: int = 20, start: int = 0):
 
 @api_router.post("/train", response_model=TrainingResponse)
 async def train_model(request: TrainingRequest):
-    """Train or retrain the model"""
-    global model, mnist_data
-    
-    if mnist_data is None:
-        raise HTTPException(status_code=503, detail="MNIST data not loaded")
+    """Train or retrain the model (memory-efficient version)"""
+    global model
     
     training_id = str(uuid.uuid4())
     
     try:
-        logging.info(f"Starting training session {training_id}")
+        logging.info(f"Starting lightweight training session {training_id}")
+        
+        # Load training data in batches to save memory
+        (x_train, y_train), (x_test, y_test) = keras.datasets.mnist.load_data()
+        
+        # Use smaller subset for training to avoid memory issues
+        subset_size = min(10000, len(x_train))
+        x_train_subset = x_train[:subset_size].astype('float32') / 255.0
+        y_train_subset = y_train[:subset_size]
+        
+        x_test_subset = x_test[:1000].astype('float32') / 255.0
+        y_test_subset = y_test[:1000]
+        
+        # Reshape for CNN
+        x_train_subset = x_train_subset.reshape(x_train_subset.shape[0], 28, 28, 1)
+        x_test_subset = x_test_subset.reshape(x_test_subset.shape[0], 28, 28, 1)
         
         # Create new model
         model = create_cnn_model()
         
-        # Train model
+        # Train model with smaller batch size
+        batch_size = min(64, request.batch_size)
+        epochs = min(3, request.epochs)  # Limit epochs to save time and memory
+        
         history = model.fit(
-            mnist_data['x_train'],
-            mnist_data['y_train'],
-            epochs=request.epochs,
-            batch_size=request.batch_size,
-            validation_data=(mnist_data['x_test'], mnist_data['y_test']),
+            x_train_subset,
+            y_train_subset,
+            epochs=epochs,
+            batch_size=batch_size,
+            validation_data=(x_test_subset, y_test_subset),
             verbose=1
         )
         
         # Evaluate model
-        test_loss, test_accuracy = model.evaluate(mnist_data['x_test'], mnist_data['y_test'], verbose=0)
+        test_loss, test_accuracy = model.evaluate(x_test_subset, y_test_subset, verbose=0)
         
         # Save trained model
         model_path = ROOT_DIR / 'pretrained_model.h5'
@@ -329,9 +344,9 @@ async def train_model(request: TrainingRequest):
         
         return TrainingResponse(
             status="completed",
-            message=f"Model trained successfully with {test_accuracy:.4f} accuracy",
+            message=f"Model trained successfully with {test_accuracy:.4f} accuracy (subset training)",
             training_id=training_id,
-            epochs_completed=request.epochs,
+            epochs_completed=epochs,
             final_accuracy=test_accuracy
         )
         
