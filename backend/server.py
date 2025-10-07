@@ -184,11 +184,12 @@ async def root():
 
 @api_router.get("/health")
 async def health_check():
-    """Check if ML components are ready"""
+    """Check if server is ready"""
+    model_path = ROOT_DIR / 'pretrained_model.h5'
     return {
-        "status": "healthy" if model is not None and mnist_data is not None else "unhealthy",
-        "model_loaded": model is not None,
-        "mnist_loaded": mnist_data is not None
+        "status": "healthy",
+        "pretrained_model_exists": model_path.exists(),
+        "model_loaded": model is not None
     }
 
 @api_router.post("/predict", response_model=PredictionResponse)
