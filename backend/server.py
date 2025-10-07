@@ -195,10 +195,11 @@ async def health_check():
 @api_router.post("/predict", response_model=PredictionResponse)
 async def predict_digit(request: PredictionRequest):
     """Predict digit from image"""
-    global model
     
-    if model is None:
-        raise HTTPException(status_code=503, detail="Model not loaded")
+    # Load model on-demand
+    current_model = get_model()
+    if current_model is None:
+        raise HTTPException(status_code=503, detail="Model not available")
     
     # Preprocess image
     processed_image = preprocess_image(request.image_data)
@@ -207,7 +208,7 @@ async def predict_digit(request: PredictionRequest):
     
     try:
         # Make prediction
-        predictions = model.predict(processed_image, verbose=0)
+        predictions = current_model.predict(processed_image, verbose=0)
         probabilities = predictions[0]
         
         predicted_digit = int(np.argmax(probabilities))
